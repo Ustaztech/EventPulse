@@ -13,6 +13,7 @@ import { sendTransactionalEmail } from './mailer.js';
 import { handleEventWorkflowRequest } from './event-workflows.js';
 import { handleAccountWorkflowRequest } from './account-workflows.js';
 import { handleAdminWorkflowRequest } from './admin-workflows.js';
+import { handleSupportWorkflowRequest } from './support-workflows.js';
 
 // Helper to parse JSON body
 function parseBody(req: IncomingMessage): Promise<any> {
@@ -133,6 +134,11 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
     client: supabaseAdmin, req, res, pathname, method, getAuthUser, sendJson,
   });
   if (adminHandled) return;
+
+  const supportHandled = await handleSupportWorkflowRequest({
+    client: supabaseAdmin, req, res, pathname, method, clientIp: String(clientIp), getAuthUser, parseBody, checkRateLimit, sendJson,
+  });
+  if (supportHandled) return;
 
   const [{ serverDb }, { scheduler }] = await Promise.all([import('./db.js'), import('./scheduler.js')]);
 
@@ -1125,63 +1131,6 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
         email: resUnsub.email,
         message: 'Successfully unsubscribed from optional campus announcements.',
       });
-    }
-
-    // -------------------------------------------------------------
-    // 6. SUPPORT TICKETS & CONTACT
-    // -------------------------------------------------------------
-
-    // POST /api/support/tickets
-    if (pathname === '/api/support/tickets' && method === 'POST') {
-      const body = await parseBody(req);
-      const { name, email, subject, message } = body;
-
-      if (!name || !email || !message) {
-        return sendJson(res, 400, { error: 'Name, email, and message are required.' });
-      }
-
-      const authUser = await getAuthUser(req);
-      const ticket = serverDb.createSupportTicket({
-        userId: authUser?.id,
-        name: name.trim(),
-        email: email.trim(),
-        subject: subject || 'General Support Inquiry',
-        message: message.trim(),
-      });
-
-      serverDb.logAudit(authUser?.id, name, 'TICKET_CREATE', 'SupportTicket', ticket.id, `Created support ticket ${ticket.reference_code}`, clientIp);
-
-      return sendJson(res, 201, {
-        success: true,
-        referenceCode: ticket.reference_code,
-        message: `Your inquiry has been submitted. Reference: ${ticket.reference_code}.`,
-      });
-    }
-
-    // GET /api/support/tickets
-    if (pathname === '/api/support/tickets' && method === 'GET') {
-      const authUser = await getAuthUser(req);
-      if (!authUser || !isAdminRole(authUser.role)) {
-        return sendJson(res, 403, { error: 'Forbidden: Administrator access required.' });
-      }
-
-      const tickets = serverDb.getSupportTickets();
-      return sendJson(res, 200, { tickets });
-    }
-
-    // PUT /api/support/tickets/:id
-    if (pathname.startsWith('/api/support/tickets/') && method === 'PUT') {
-      const authUser = await getAuthUser(req);
-      if (!authUser || !isAdminRole(authUser.role)) {
-        return sendJson(res, 403, { error: 'Forbidden: Administrator access required.' });
-      }
-
-      const ticketId = pathname.slice('/api/support/tickets/'.length);
-      const body = await parseBody(req);
-      const { status, adminNotes } = body;
-
-      serverDb.updateSupportTicketStatus(ticketId, status, authUser.name, adminNotes);
-      return sendJson(res, 200, { success: true });
     }
 
     // -------------------------------------------------------------

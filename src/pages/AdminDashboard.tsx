@@ -55,7 +55,10 @@ export const AdminDashboard: React.FC = () => {
     try {
       const [repRes, tickRes, catRes] = await Promise.all([
         api.getParticipationReport().catch(() => ({ report: null })),
-        api.getSupportTickets().catch(() => ({ tickets: [] })),
+        api.getSupportTickets().catch(() => {
+          setAdminNotice('Unable to load support tickets. Please try again later.');
+          return null;
+        }),
         api.getCategories().catch(() => ({ categories: [] })),
       ]);
 
