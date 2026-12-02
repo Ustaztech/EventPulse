@@ -55,6 +55,75 @@ h1, h2, h3, h4, h5, h6 {
   -webkit-text-fill-color: transparent;
 }
 
+.hero-scene {
+  position: relative;
+  width: min(100%, 360px);
+  height: 360px;
+  margin: 0 auto;
+  perspective: 1000px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.hero-scene-glow {
+  position: absolute;
+  inset: 15% 8%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(6, 182, 212, .22), rgba(29, 78, 216, .08) 48%, transparent 72%);
+  filter: blur(16px);
+}
+
+.hero-calendar {
+  position: relative;
+  width: 260px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .7);
+  border-radius: 24px;
+  background: white;
+  box-shadow: 0 30px 65px rgba(15, 23, 42, .2), 0 8px 20px rgba(29, 78, 216, .12);
+  transform: rotateX(8deg) rotateY(-12deg) rotateZ(3deg);
+  animation: hero-float 7s ease-in-out infinite;
+}
+
+.hero-calendar-top { display: flex; align-items: center; justify-content: space-between; padding: 20px; color: white; background: linear-gradient(125deg, #1d4ed8, #0891b2); }
+.hero-calendar-body { padding: 20px; }
+.hero-floating-badge {
+  position: absolute;
+  right: 0;
+  bottom: 43px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid rgba(255, 255, 255, .8);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .96);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, .18);
+  animation: hero-badge-float 6s ease-in-out infinite;
+}
+.hero-orbit { position: absolute; width: 13px; height: 13px; border-radius: 50%; background: #2dd4bf; box-shadow: 0 4px 14px rgba(13, 148, 136, .3); }
+.hero-orbit-one { top: 48px; right: 22px; animation: hero-badge-float 5s ease-in-out infinite; }
+.hero-orbit-two { bottom: 66px; left: 24px; width: 9px; height: 9px; background: #60a5fa; animation: hero-badge-float 8s ease-in-out infinite reverse; }
+
+@keyframes hero-float {
+  0%, 100% { transform: translateY(0) rotateX(8deg) rotateY(-12deg) rotateZ(3deg); }
+  50% { transform: translateY(-12px) rotateX(5deg) rotateY(-7deg) rotateZ(1deg); }
+}
+@keyframes hero-badge-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-calendar, .hero-floating-badge, .hero-orbit { animation: none; }
+}
+@media (max-width: 639px) {
+  .hero-scene { height: 325px; }
+  .hero-calendar { width: 235px; }
+  .hero-floating-badge { right: 0; bottom: 30px; }
+}
+
 /* Custom modern scrollbar */
 ::-webkit-scrollbar {
   width: 8px;

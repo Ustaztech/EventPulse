@@ -122,8 +122,9 @@ export const ContactPage: React.FC = () => {
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
-                <label className="font-bold text-slate-700 dark:text-slate-200">Your Full Name</label>
+                <label htmlFor="support-name" className="font-bold text-slate-700 dark:text-slate-200">Your Full Name</label>
                 <input
+                  id="support-name"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -134,8 +135,9 @@ export const ContactPage: React.FC = () => {
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-slate-700 dark:text-slate-200">Campus Email Address</label>
+                <label htmlFor="support-email" className="font-bold text-slate-700 dark:text-slate-200">Campus Email Address</label>
                 <input
+                  id="support-email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -147,8 +149,9 @@ export const ContactPage: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <label className="font-bold text-slate-700 dark:text-slate-200">Subject Category</label>
+              <label htmlFor="support-subject" className="font-bold text-slate-700 dark:text-slate-200">Subject Category</label>
               <select
+                id="support-subject"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 className="w-full p-3 rounded-xl border border-slate-200 dark:border-navy-light/60 bg-white dark:bg-[#0B132B] text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-royal/30 font-medium"
@@ -163,8 +166,9 @@ export const ContactPage: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <label className="font-bold text-slate-700 dark:text-slate-200">Detailed Message</label>
+              <label htmlFor="support-message" className="font-bold text-slate-700 dark:text-slate-200">Detailed Message</label>
               <textarea
+                id="support-message"
                 rows={5}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}

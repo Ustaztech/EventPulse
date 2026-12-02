@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { User, Bell, Mail, Shield, Save, CheckCircle, Info } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
 import { db } from '../lib/storage';
+import { api } from '../lib/api';
 import { NotificationPreferences } from '../lib/types';
 import { NSUK_FACULTIES } from '../lib/nsuk-data';
 
@@ -29,6 +30,7 @@ export const ProfilePreferencesPage: React.FC = () => {
   // Preferences
   const [prefs, setPrefs] = useState<NotificationPreferences>(() => db.getPreferences(currentUser.id));
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   const handleFacultyChange = (fName: string) => {
     setFaculty(fName);
@@ -40,13 +42,16 @@ export const ProfilePreferencesPage: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSavedSuccess(false);
+    setSaveError('');
     try {
+      await api.updateProfile({ name, phone, faculty, department });
       await db.setPreferences(currentUser.id, prefs);
       await refreshUserData();
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);
     } catch {
-      setSavedSuccess(true);
+      setSaveError('Unable to save all changes. Some changes may have been saved; please try again.');
     }
   };
 
@@ -68,6 +73,8 @@ export const ProfilePreferencesPage: React.FC = () => {
         </div>
       )}
 
+      {saveError && <div role="alert" className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs font-bold text-red-800">{saveError}</div>}
+
       <form onSubmit={handleSave} className="space-y-8">
         {/* Personal Details Section */}
         <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
@@ -78,8 +85,8 @@ export const ProfilePreferencesPage: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Full Name</label>
-              <input
+              <label htmlFor="profile-name" className="text-xs font-bold text-slate-700">Full Name</label>
+              <input id="profile-name"
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -89,8 +96,8 @@ export const ProfilePreferencesPage: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Email Address</label>
-              <input
+              <label htmlFor="profile-email" className="text-xs font-bold text-slate-700">Email Address</label>
+              <input id="profile-email"
                 type="email"
                 value={currentUser.email}
                 disabled
@@ -99,8 +106,8 @@ export const ProfilePreferencesPage: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Matric / Staff ID</label>
-              <input
+              <label htmlFor="profile-id" className="text-xs font-bold text-slate-700">Matric / Staff ID</label>
+              <input id="profile-id"
                 type="text"
                 value={currentUser.matricOrStaffId || 'Not Specified'}
                 disabled
@@ -109,8 +116,8 @@ export const ProfilePreferencesPage: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Phone Number</label>
-              <input
+              <label htmlFor="profile-phone" className="text-xs font-bold text-slate-700">Phone Number</label>
+              <input id="profile-phone"
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -120,8 +127,8 @@ export const ProfilePreferencesPage: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Faculty</label>
-              <select
+              <label htmlFor="profile-faculty" className="text-xs font-bold text-slate-700">Faculty</label>
+              <select id="profile-faculty"
                 value={faculty}
                 onChange={(e) => handleFacultyChange(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-royal/30"
@@ -133,8 +140,8 @@ export const ProfilePreferencesPage: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-700">Department</label>
-              <select
+              <label htmlFor="profile-department" className="text-xs font-bold text-slate-700">Department</label>
+              <select id="profile-department"
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-royal/30"
@@ -165,6 +172,7 @@ export const ProfilePreferencesPage: React.FC = () => {
               </div>
               <input
                 type="checkbox"
+                aria-label="New event published announcements"
                 checked={prefs.emailAnnouncements}
                 onChange={(e) => setPrefs({ ...prefs, emailAnnouncements: e.target.checked })}
                 className="w-5 h-5 rounded text-royal focus:ring-royal mt-1 cursor-pointer"
@@ -181,6 +189,7 @@ export const ProfilePreferencesPage: React.FC = () => {
               </div>
               <input
                 type="checkbox"
+                aria-label="24-hour upcoming event reminder"
                 checked={prefs.reminder24h}
                 onChange={(e) => setPrefs({ ...prefs, reminder24h: e.target.checked })}
                 className="w-5 h-5 rounded text-royal focus:ring-royal mt-1 cursor-pointer"
@@ -197,6 +206,7 @@ export const ProfilePreferencesPage: React.FC = () => {
               </div>
               <input
                 type="checkbox"
+                aria-label="1-hour final departure reminder"
                 checked={prefs.reminder1h}
                 onChange={(e) => setPrefs({ ...prefs, reminder1h: e.target.checked })}
                 className="w-5 h-5 rounded text-royal focus:ring-royal mt-1 cursor-pointer"
@@ -213,6 +223,7 @@ export const ProfilePreferencesPage: React.FC = () => {
               </div>
               <input
                 type="checkbox"
+                aria-label="Event starting now alert"
                 checked={prefs.eventStartingNow}
                 onChange={(e) => setPrefs({ ...prefs, eventStartingNow: e.target.checked })}
                 className="w-5 h-5 rounded text-royal focus:ring-royal mt-1 cursor-pointer"
@@ -229,6 +240,7 @@ export const ProfilePreferencesPage: React.FC = () => {
               </div>
               <input
                 type="checkbox"
+                aria-label="Important schedule and venue changes"
                 checked={prefs.eventChanges}
                 onChange={(e) => setPrefs({ ...prefs, eventChanges: e.target.checked })}
                 className="w-5 h-5 rounded text-royal focus:ring-royal mt-1 cursor-pointer"

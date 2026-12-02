@@ -15,14 +15,13 @@ import {
 import { CATEGORY_DEFINITIONS } from './nsuk-data';
 import { api } from './api';
 import { supabase } from './supabase';
-import { DEMO_EVENTS } from './seed-events';
 
 function mapAuthUser(user: any, profile?: { role?: string; user_type?: string }): User {
   const metadata = user.user_metadata || {};
   const userTypeValue = profile?.user_type || metadata.userType || metadata.user_type;
   const userType = ['STUDENT', 'STAFF', 'ALUMNI', 'EXTERNAL'].includes(userTypeValue) ? userTypeValue : 'STUDENT';
-  const trustedRole = profile?.role || user.app_metadata?.role;
-  const role = ['STUDENT', 'STAFF', 'ORGANIZER', 'ADMIN', 'SUPER_ADMIN'].includes(trustedRole) ? trustedRole : userType;
+  const trustedRole = profile?.role;
+  const role = typeof trustedRole === 'string' && ['STUDENT', 'STAFF', 'ORGANIZER', 'ADMIN', 'SUPER_ADMIN'].includes(trustedRole) ? trustedRole : userType;
 
   return {
     id: user.id,
@@ -42,7 +41,7 @@ function mapAuthUser(user: any, profile?: { role?: string; user_type?: string })
 // Memory cache for immediate UI rendering and reactivity
 class EventPulseStorage {
   private users: User[] = [];
-  private events: Event[] = [...DEMO_EVENTS];
+  private events: Event[] = [];
   private categories: Category[] = CATEGORY_DEFINITIONS.map((c, i) => ({
     id: `cat-${i + 1}`,
     name: c.name,
@@ -80,7 +79,8 @@ class EventPulseStorage {
         'eventpulse_logs_prod',
         'eventpulse_feedbacks_prod',
         'eventpulse_preferences_prod',
-        'eventpulse_email_provider_config_v2'
+        'eventpulse_email_provider_config_v2',
+        'eventpulse_auth_token'
       ];
       legacyKeys.forEach(k => localStorage.removeItem(k));
     }
@@ -89,7 +89,7 @@ class EventPulseStorage {
     await this.syncFromBackend();
   }
 
-  public async syncFromBackend(): Promise<void> {
+  public async syncFromBackend(): Promise<boolean> {
     try {
       const { data } = await supabase?.auth.getUser() ?? { data: { user: null } };
       if (data.user) {
@@ -111,15 +111,15 @@ class EventPulseStorage {
       }
 
       const eventsRes = await api.getEvents({ includeDrafts: true });
-      if (eventsRes?.events?.length) {
+      if (Array.isArray(eventsRes?.events)) {
         this.events = eventsRes.events.map(this.mapEventRow);
       } else {
-        this.events = [...DEMO_EVENTS];
+        this.events = [];
       }
 
       // 3. Fetch categories
       const catRes = await api.getCategories();
-      if (catRes?.categories?.length) {
+      if (Array.isArray(catRes?.categories)) {
         this.categories = catRes.categories.map(c => ({
           id: c.id,
           name: c.name,
@@ -146,7 +146,7 @@ class EventPulseStorage {
             message: n.message,
             type: n.type as any,
             eventId: n.event_id,
-            isRead: n.is_read === 1,
+            isRead: n.is_read === true || n.is_read === 1,
             createdAt: n.created_at,
           }));
         }
@@ -155,11 +155,11 @@ class EventPulseStorage {
         if (prefsRes?.preferences) {
           this.preferences[this.currentUser.id] = {
             userId: prefsRes.preferences.user_id,
-            emailAnnouncements: prefsRes.preferences.email_announcements === 1,
-            reminder24h: prefsRes.preferences.reminder_24h === 1,
-            reminder1h: prefsRes.preferences.reminder_1h === 1,
-            eventStartingNow: prefsRes.preferences.event_starting_now === 1,
-            eventChanges: prefsRes.preferences.event_changes === 1,
+            emailAnnouncements: Boolean(prefsRes.preferences.email_announcements),
+            reminder24h: Boolean(prefsRes.preferences.reminder_24h),
+            reminder1h: Boolean(prefsRes.preferences.reminder_1h),
+            eventStartingNow: Boolean(prefsRes.preferences.event_starting_now),
+            eventChanges: Boolean(prefsRes.preferences.event_changes),
             unsubscribeToken: prefsRes.preferences.unsubscribe_token,
           };
         }
@@ -240,14 +240,16 @@ class EventPulseStorage {
               department: u.department,
               phone: u.phone,
               avatarUrl: u.avatar_url,
-              emailVerified: u.email_verified === 1,
+              emailVerified: u.email_verified === true || u.email_verified === 1,
               createdAt: u.created_at,
             }));
           }
         }
       }
+      return true;
     } catch (e) {
       console.error('[EventPulse DB] Backend synchronization notice:', e);
+      return false;
     }
   }
 
@@ -283,8 +285,8 @@ class EventPulseStorage {
       directionsUrl: e.directions_url,
       onlinePlatform: e.online_platform,
       onlineJoinLink: e.online_join_link,
-      restrictJoinLink: e.restrict_join_link === 1,
-      requiresRegistration: e.requires_registration === 1,
+      restrictJoinLink: e.restrict_join_link === true || e.restrict_join_link === 1,
+      requiresRegistration: e.requires_registration === true || e.requires_registration === 1,
       capacity: e.capacity,
       registeredCount: e.registered_count || 0,
       registrationDeadline: e.registration_deadline,
@@ -770,8 +772,8 @@ class EventPulseStorage {
   }
 
   public async setPreferences(userId: string, prefs: NotificationPreferences): Promise<void> {
+    await api.updateNotificationPreferences(prefs);
     this.preferences[userId] = prefs;
-    await api.updateNotificationPreferences(prefs).catch(() => {});
   }
 
   public getCategories(): Category[] {

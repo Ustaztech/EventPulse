@@ -45,27 +45,34 @@ const getDistanceKm = (from: UserLocation, to: UserLocation) => {
 export const ExplorePage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // URL Query Sync
-  const initialSearch = searchParams.get('search') || '';
-  const initialCategory = searchParams.get('category') || 'all';
-  const initialView = searchParams.get('view') || 'grid';
-  const initialDateOption = searchParams.get('dateOption') || 'any';
-  const initialCampus = searchParams.get('campus') || 'all';
-  const initialOrganizer = searchParams.get('organizer') || 'all';
-  const initialFormat = searchParams.get('format') || 'all';
-  const initialNearby = searchParams.get('nearby') || 'all';
+  const searchQuery = searchParams.get('search') || '';
+  const selectedCategory = searchParams.get('category') || 'all';
+  const selectedDateOption = searchParams.get('dateOption') || 'any';
+  const selectedCampus = searchParams.get('campus') || 'all';
+  const selectedOrganizer = searchParams.get('organizer') || 'all';
+  const selectedFormat = searchParams.get('format') || 'all';
+  const selectedNearby = searchParams.get('nearby') || 'all';
+  const activeView = searchParams.get('view') === 'calendar' ? 'calendar' : 'grid';
+  const setFilter = (key: string, value: string, defaultValue: string) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value === defaultValue) next.delete(key);
+      else next.set(key, value);
+      return next;
+    }, { replace: true });
+  };
+  const setSearchQuery = (value: string) => setFilter('search', value, '');
+  const setSelectedCategory = (value: string) => setFilter('category', value, 'all');
+  const setSelectedDateOption = (value: string) => setFilter('dateOption', value, 'any');
+  const setSelectedCampus = (value: string) => setFilter('campus', value, 'all');
+  const setSelectedOrganizer = (value: string) => setFilter('organizer', value, 'all');
+  const setSelectedFormat = (value: string) => setFilter('format', value, 'all');
+  const setSelectedNearby = (value: string) => setFilter('nearby', value, 'all');
+  const setActiveView = (value: string) => setFilter('view', value, 'grid');
+  const [selectedSort, setSelectedSort] = useState<'date-asc' | 'date-desc' | 'popular' | 'alpha' | 'distance'>('date-asc');
 
-  const [searchQuery, setSearchQuery] = useState(initialSearch);
-  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
-  const [selectedDateOption, setSelectedDateOption] = useState(initialDateOption);
-  const [selectedCampus, setSelectedCampus] = useState(initialCampus);
-  const [selectedOrganizer, setSelectedOrganizer] = useState(initialOrganizer);
-  const [selectedFormat, setSelectedFormat] = useState(initialFormat);
-  const [selectedNearby, setSelectedNearby] = useState(initialNearby);
-  const [selectedSort, setSelectedSort] = useState<'date-asc' | 'date-desc' | 'popular' | 'alpha'>('date-asc');
-  const [activeView, setActiveView] = useState<'grid' | 'calendar'>(initialView === 'calendar' ? 'calendar' : 'grid');
-
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [eventsList, setEventsList] = useState<Event[]>(() => db.getEvents());
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [isLocating, setIsLocating] = useState(false);
@@ -82,39 +89,18 @@ export const ExplorePage: React.FC = () => {
   // Calendar State
   const [currentMonthDate, setCurrentMonthDate] = useState(new Date());
 
-  // Sync state into URL query params
-  useEffect(() => {
-    const params: Record<string, string> = {};
-    if (searchQuery) params.search = searchQuery;
-    if (selectedCategory !== 'all') params.category = selectedCategory;
-    if (selectedDateOption !== 'any') params.dateOption = selectedDateOption;
-    if (selectedCampus !== 'all') params.campus = selectedCampus;
-    if (selectedOrganizer !== 'all') params.organizer = selectedOrganizer;
-    if (selectedFormat !== 'all') params.format = selectedFormat;
-    if (selectedNearby !== 'all') params.nearby = selectedNearby;
-    if (activeView === 'calendar') params.view = 'calendar';
-    setSearchParams(params, { replace: true });
-  }, [
-    searchQuery,
-    selectedCategory,
-    selectedDateOption,
-    selectedCampus,
-    selectedOrganizer,
-    selectedFormat,
-    selectedNearby,
-    activeView,
-  ]);
-
   const loadEvents = async () => {
     setIsLoading(true);
-    await db.syncFromBackend();
+    const success = await db.syncFromBackend();
     setEventsList(db.getEvents());
+    setLoadError(!success);
     setIsLoading(false);
   };
 
   const requestNearbyEvents = () => {
     if (userLocation) {
       setUserLocation(null);
+      setSelectedSort((sort) => sort === 'distance' ? 'date-asc' : sort);
       setLocationMessage('Nearby location filtering is off.');
       return;
     }
@@ -243,7 +229,7 @@ export const ExplorePage: React.FC = () => {
         return true;
       })
       .sort((a, b) => {
-        if (userLocation) {
+        if (selectedSort === 'distance' && userLocation) {
           const distanceA = a.latitude == null || a.longitude == null
             ? Number.POSITIVE_INFINITY
             : getDistanceKm(userLocation, { latitude: a.latitude, longitude: a.longitude });
@@ -281,13 +267,6 @@ export const ExplorePage: React.FC = () => {
   ]);
 
   const clearFilters = () => {
-    setSearchQuery('');
-    setSelectedCategory('all');
-    setSelectedDateOption('any');
-    setSelectedCampus('all');
-    setSelectedOrganizer('all');
-    setSelectedFormat('all');
-    setSelectedNearby('all');
     setSelectedSort('date-asc');
     setUserLocation(null);
     setLocationMessage('');
@@ -331,12 +310,13 @@ export const ExplorePage: React.FC = () => {
             
             {/* Search Events input */}
             <div>
-              <label className="text-xs font-bold text-slate-900 dark:text-white block mb-2">
+              <label htmlFor="sidebar-event-search" className="text-xs font-bold text-slate-900 dark:text-white block mb-2">
                 Search Events
               </label>
               <div className="relative">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
+                  id="sidebar-event-search"
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -344,7 +324,7 @@ export const ExplorePage: React.FC = () => {
                   className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-navy-light/60 bg-white dark:bg-[#0B132B] text-slate-900 dark:text-white text-xs placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 transition-all"
                 />
                 {searchQuery && (
-                  <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                  <button type="button" aria-label="Clear event search" onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
                     <X className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -575,7 +555,6 @@ export const ExplorePage: React.FC = () => {
                   </select>
                 </label>
               )}
-              <span className="sr-only" role="status" aria-live="polite">{locationMessage}</span>
             </div>
             {locationMessage && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400" role="status">{locationMessage}</p>}
           </div>
@@ -586,6 +565,7 @@ export const ExplorePage: React.FC = () => {
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
+                aria-label="Search events"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search events, e.g. &quot;AI workshop&quot;, &quot;football&quot;, &quot;career&quot;..."
@@ -605,6 +585,7 @@ export const ExplorePage: React.FC = () => {
                 <option value="date-desc">Date (Latest)</option>
                 <option value="popular">Most Popular</option>
                 <option value="alpha">Alphabetical</option>
+                {userLocation && <option value="distance">Distance (Nearest)</option>}
               </select>
 
               {/* View Switcher: Grid vs Calendar */}
@@ -648,13 +629,17 @@ export const ExplorePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Results count matching Image 4 */}
-          <div className="text-xs font-bold text-slate-600 dark:text-slate-400">
-            {filteredEvents.length} {filteredEvents.length === 1 ? 'event' : 'events'} found
+          {loadError && (
+            <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              Events could not be loaded. Please try refreshing.
+            </div>
+          )}
+          <div className="text-xs font-bold text-slate-600 dark:text-slate-400" aria-live="polite">
+            {isLoading ? 'Loading events…' : loadError && eventsList.length === 0 ? 'Events unavailable' : `${filteredEvents.length} ${filteredEvents.length === 1 ? 'event' : 'events'} found`}
           </div>
 
           {/* Grid View */}
-          {activeView === 'grid' ? (
+          {!isLoading && !(loadError && eventsList.length === 0) && (activeView === 'grid' ? (
             <div>
               {filteredEvents.length === 0 ? (
                 <div className="text-center py-16 bg-white dark:bg-[#111A33] rounded-3xl border border-slate-200/90 dark:border-navy-light/40 p-8 space-y-3">
@@ -770,7 +755,7 @@ export const ExplorePage: React.FC = () => {
                 })}
               </div>
             </div>
-          )}
+          ))}
 
         </main>
       </div>
