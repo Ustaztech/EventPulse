@@ -1,6 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import { createClient } from '@supabase/supabase-js';
-import { serverDb } from './db.js';
 import { 
   hashPassword, 
   verifyPassword, 
@@ -10,9 +9,9 @@ import {
   checkRateLimit, 
   resetRateLimit 
 } from './auth.js';
-import { scheduler } from './scheduler.js';
 import { sendTransactionalEmail } from './mailer.js';
 import { handleEventWorkflowRequest } from './event-workflows.js';
+import { handleAccountWorkflowRequest } from './account-workflows.js';
 
 // Helper to parse JSON body
 function parseBody(req: IncomingMessage): Promise<any> {
@@ -90,6 +89,8 @@ async function getAuthUser(req: IncomingMessage): Promise<any | null> {
     email: user.email,
     name: profile?.display_name || user.user_metadata?.name || user.email || 'EventPulse user',
     role: profile?.role || 'STUDENT',
+    emailVerified: Boolean(user.email_confirmed_at),
+    createdAt: user.created_at,
   };
 }
 
@@ -121,6 +122,13 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
     sendJson,
   });
   if (workflowHandled) return;
+
+  const accountHandled = await handleAccountWorkflowRequest({
+    client: supabaseAdmin, req, res, pathname, method, getAuthUser, parseBody, sendJson,
+  });
+  if (accountHandled) return;
+
+  const [{ serverDb }, { scheduler }] = await Promise.all([import('./db.js'), import('./scheduler.js')]);
 
   // -------------------------------------------------------------
   // 1. AUTHENTICATION & ACCESS CONTROL

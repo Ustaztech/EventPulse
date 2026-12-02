@@ -146,7 +146,7 @@ class EventPulseStorage {
             message: n.message,
             type: n.type as any,
             eventId: n.event_id,
-            isRead: n.is_read === 1,
+            isRead: n.is_read === true || n.is_read === 1,
             createdAt: n.created_at,
           }));
         }
@@ -155,11 +155,11 @@ class EventPulseStorage {
         if (prefsRes?.preferences) {
           this.preferences[this.currentUser.id] = {
             userId: prefsRes.preferences.user_id,
-            emailAnnouncements: prefsRes.preferences.email_announcements === 1,
-            reminder24h: prefsRes.preferences.reminder_24h === 1,
-            reminder1h: prefsRes.preferences.reminder_1h === 1,
-            eventStartingNow: prefsRes.preferences.event_starting_now === 1,
-            eventChanges: prefsRes.preferences.event_changes === 1,
+            emailAnnouncements: Boolean(prefsRes.preferences.email_announcements),
+            reminder24h: Boolean(prefsRes.preferences.reminder_24h),
+            reminder1h: Boolean(prefsRes.preferences.reminder_1h),
+            eventStartingNow: Boolean(prefsRes.preferences.event_starting_now),
+            eventChanges: Boolean(prefsRes.preferences.event_changes),
             unsubscribeToken: prefsRes.preferences.unsubscribe_token,
           };
         }
@@ -770,8 +770,8 @@ class EventPulseStorage {
   }
 
   public async setPreferences(userId: string, prefs: NotificationPreferences): Promise<void> {
+    await api.updateNotificationPreferences(prefs);
     this.preferences[userId] = prefs;
-    await api.updateNotificationPreferences(prefs).catch(() => {});
   }
 
   public getCategories(): Category[] {
