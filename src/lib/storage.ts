@@ -240,7 +240,7 @@ class EventPulseStorage {
               department: u.department,
               phone: u.phone,
               avatarUrl: u.avatar_url,
-              emailVerified: u.email_verified === 1,
+              emailVerified: u.email_verified === true || u.email_verified === 1,
               createdAt: u.created_at,
             }));
           }

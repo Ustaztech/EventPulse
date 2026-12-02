@@ -12,6 +12,7 @@ import {
 import { sendTransactionalEmail } from './mailer.js';
 import { handleEventWorkflowRequest } from './event-workflows.js';
 import { handleAccountWorkflowRequest } from './account-workflows.js';
+import { handleAdminWorkflowRequest } from './admin-workflows.js';
 
 // Helper to parse JSON body
 function parseBody(req: IncomingMessage): Promise<any> {
@@ -127,6 +128,11 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
     client: supabaseAdmin, req, res, pathname, method, getAuthUser, parseBody, sendJson,
   });
   if (accountHandled) return;
+
+  const adminHandled = await handleAdminWorkflowRequest({
+    client: supabaseAdmin, req, res, pathname, method, getAuthUser, sendJson,
+  });
+  if (adminHandled) return;
 
   const [{ serverDb }, { scheduler }] = await Promise.all([import('./db.js'), import('./scheduler.js')]);
 
