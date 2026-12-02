@@ -89,7 +89,7 @@ class EventPulseStorage {
     await this.syncFromBackend();
   }
 
-  public async syncFromBackend(): Promise<void> {
+  public async syncFromBackend(): Promise<boolean> {
     try {
       const { data } = await supabase?.auth.getUser() ?? { data: { user: null } };
       if (data.user) {
@@ -246,8 +246,10 @@ class EventPulseStorage {
           }
         }
       }
+      return true;
     } catch (e) {
       console.error('[EventPulse DB] Backend synchronization notice:', e);
+      return false;
     }
   }
 
