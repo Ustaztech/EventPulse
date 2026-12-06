@@ -79,7 +79,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       {/* Brand Typography */}
       <div className="flex flex-col">
         <div className={`font-black tracking-tight leading-none ${textSizes[size]}`}>
-          <span className={isDark ? 'text-white' : 'text-[#0B1A3A]'}>Event</span>
+          <span className={isDark ? 'text-white' : 'text-[#0B1A3A] dark:text-white'}>Event</span>
           <span className="bg-gradient-to-r from-[#0D9488] via-[#06B6D4] to-[#10B981] bg-clip-text text-transparent">
             Pulse
           </span>

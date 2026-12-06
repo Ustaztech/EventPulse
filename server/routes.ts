@@ -1,18 +1,19 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import { createClient } from '@supabase/supabase-js';
-import { serverDb } from './db.js';
 import { 
   hashPassword, 
   verifyPassword, 
   createSessionToken, 
-  verifySessionToken, 
   generateSecureToken, 
   generateVerificationCode, 
   checkRateLimit, 
   resetRateLimit 
 } from './auth.js';
-import { scheduler } from './scheduler.js';
 import { sendTransactionalEmail } from './mailer.js';
+import { handleEventWorkflowRequest } from './event-workflows.js';
+import { handleAccountWorkflowRequest } from './account-workflows.js';
+import { handleAdminWorkflowRequest } from './admin-workflows.js';
+import { handleSupportWorkflowRequest } from './support-workflows.js';
 
 // Helper to parse JSON body
 function parseBody(req: IncomingMessage): Promise<any> {
@@ -55,8 +56,11 @@ function sendJson(res: ServerResponse, statusCode: number, data: any) {
   res.end(JSON.stringify(data));
 }
 
-const supabaseAdmin = process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)
-  ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseServiceKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+const supabaseAdmin = supabaseUrl && supabaseServiceKey
+  ? createClient(supabaseUrl, supabaseServiceKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     })
   : null;
@@ -65,14 +69,12 @@ function isAdminRole(role: string | undefined): boolean {
   return role === 'ADMIN' || role === 'SUPER_ADMIN';
 }
 
-// Accept both legacy server sessions and verified Supabase access tokens.
+// Authorization is based only on verified Supabase sessions and protected profile roles.
 async function getAuthUser(req: IncomingMessage): Promise<any | null> {
   const authHeader = req.headers['authorization'];
   if (!authHeader?.startsWith('Bearer ')) return null;
   const token = authHeader.slice(7).trim();
-  const localSession = verifySessionToken(token);
-  if (localSession.valid) return localSession.payload;
-  if (!supabaseAdmin) return null;
+  if (!token || !supabaseAdmin) return null;
 
   const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
   if (error || !user) return null;
@@ -89,6 +91,8 @@ async function getAuthUser(req: IncomingMessage): Promise<any | null> {
     email: user.email,
     name: profile?.display_name || user.user_metadata?.name || user.email || 'EventPulse user',
     role: profile?.role || 'STUDENT',
+    emailVerified: Boolean(user.email_confirmed_at),
+    createdAt: user.created_at,
   };
 }
 
@@ -107,8 +111,39 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
   const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() || req.socket.remoteAddress || '127.0.0.1';
 
   try {
-    // -------------------------------------------------------------
-    // 1. AUTHENTICATION & ACCESS CONTROL
+  const workflowHandled = await handleEventWorkflowRequest({
+    client: supabaseAdmin,
+    req,
+    res,
+    pathname,
+    method,
+    query,
+    clientIp: String(clientIp),
+    getAuthUser,
+    parseBody,
+    sendJson,
+  });
+  if (workflowHandled) return;
+
+  const accountHandled = await handleAccountWorkflowRequest({
+    client: supabaseAdmin, req, res, pathname, method, getAuthUser, parseBody, sendJson,
+  });
+  if (accountHandled) return;
+
+  const adminHandled = await handleAdminWorkflowRequest({
+    client: supabaseAdmin, req, res, pathname, method, getAuthUser, sendJson,
+  });
+  if (adminHandled) return;
+
+  const supportHandled = await handleSupportWorkflowRequest({
+    client: supabaseAdmin, req, res, pathname, method, clientIp: String(clientIp), getAuthUser, parseBody, checkRateLimit, sendJson,
+  });
+  if (supportHandled) return;
+
+  const [{ serverDb }, { scheduler }] = await Promise.all([import('./db.js'), import('./scheduler.js')]);
+
+  // -------------------------------------------------------------
+  // 1. AUTHENTICATION & ACCESS CONTROL
     // -------------------------------------------------------------
 
     // POST /api/auth/register
@@ -1096,63 +1131,6 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
         email: resUnsub.email,
         message: 'Successfully unsubscribed from optional campus announcements.',
       });
-    }
-
-    // -------------------------------------------------------------
-    // 6. SUPPORT TICKETS & CONTACT
-    // -------------------------------------------------------------
-
-    // POST /api/support/tickets
-    if (pathname === '/api/support/tickets' && method === 'POST') {
-      const body = await parseBody(req);
-      const { name, email, subject, message } = body;
-
-      if (!name || !email || !message) {
-        return sendJson(res, 400, { error: 'Name, email, and message are required.' });
-      }
-
-      const authUser = await getAuthUser(req);
-      const ticket = serverDb.createSupportTicket({
-        userId: authUser?.id,
-        name: name.trim(),
-        email: email.trim(),
-        subject: subject || 'General Support Inquiry',
-        message: message.trim(),
-      });
-
-      serverDb.logAudit(authUser?.id, name, 'TICKET_CREATE', 'SupportTicket', ticket.id, `Created support ticket ${ticket.reference_code}`, clientIp);
-
-      return sendJson(res, 201, {
-        success: true,
-        referenceCode: ticket.reference_code,
-        message: `Your inquiry has been submitted. Reference: ${ticket.reference_code}.`,
-      });
-    }
-
-    // GET /api/support/tickets
-    if (pathname === '/api/support/tickets' && method === 'GET') {
-      const authUser = await getAuthUser(req);
-      if (!authUser || !isAdminRole(authUser.role)) {
-        return sendJson(res, 403, { error: 'Forbidden: Administrator access required.' });
-      }
-
-      const tickets = serverDb.getSupportTickets();
-      return sendJson(res, 200, { tickets });
-    }
-
-    // PUT /api/support/tickets/:id
-    if (pathname.startsWith('/api/support/tickets/') && method === 'PUT') {
-      const authUser = await getAuthUser(req);
-      if (!authUser || !isAdminRole(authUser.role)) {
-        return sendJson(res, 403, { error: 'Forbidden: Administrator access required.' });
-      }
-
-      const ticketId = pathname.slice('/api/support/tickets/'.length);
-      const body = await parseBody(req);
-      const { status, adminNotes } = body;
-
-      serverDb.updateSupportTicketStatus(ticketId, status, authUser.name, adminNotes);
-      return sendJson(res, 200, { success: true });
     }
 
     // -------------------------------------------------------------

@@ -38,7 +38,7 @@ export const RegisterPage: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [agreeTerms, setAgreeTerms] = useState(true);
+  const [agreeTerms, setAgreeTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -72,7 +72,7 @@ export const RegisterPage: React.FC = () => {
     }
 
     if (password.length < 8) {
-      setError('Password must be at least 8 characters with letters and numbers.');
+      setError('Password must be at least 8 characters.');
       return;
     }
 
@@ -173,19 +173,16 @@ export const RegisterPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Bottom NSUK Gate Image with curved cyan wave - Matching Image 1 */}
-          <div className="relative z-10 rounded-2xl overflow-hidden border border-white/20 shadow-lg mt-2 group">
-            <div className="relative h-28 sm:h-32 w-full">
-              <img 
-                src="/assets/nsuk_gate.jpg" 
-                alt="Nasarawa State University Keffi Entrance Gate" 
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-              />
-              {/* Cyan decorative bottom wave overlay */}
-              <div className="absolute inset-0 bg-gradient-to-t from-blue-950/80 via-transparent to-transparent" />
-              <div className="absolute -bottom-1 -left-2 w-28 h-10 bg-teal-400/50 rounded-tr-full blur-sm" />
-            </div>
-          </div>
+          <figure className="relative z-10 mt-2">
+            <img
+              src="/assets/nsuk-gate-photo.gif"
+              alt="The main entrance gate of Nasarawa State University, Keffi"
+              className="h-36 sm:h-40 w-full rounded-2xl border border-white/20 object-cover object-left shadow-lg"
+            />
+            <figcaption className="mt-2 text-[10px] leading-relaxed text-blue-100">
+              Photo by <a className="underline underline-offset-2" href="https://commons.wikimedia.org/wiki/File:Nasarawa_state_university_main_gate.gif" target="_blank" rel="noreferrer">Ramalan780 via Wikimedia Commons</a>, <a className="underline underline-offset-2" href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>.
+            </figcaption>
+          </figure>
         </div>
 
         {/* Right Form Column - Exact Match to Image 1 */}
@@ -204,7 +201,7 @@ export const RegisterPage: React.FC = () => {
 
             {/* Error banner */}
             {error && (
-              <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs font-bold text-rose-700 dark:text-rose-300 flex items-center gap-2">
+              <div role="alert" className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs font-bold text-rose-700 dark:text-rose-300 flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
                 <span>{error}</span>
               </div>
@@ -219,6 +216,7 @@ export const RegisterPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setUserType('STUDENT')}
+                  aria-pressed={userType === 'STUDENT'}
                   className={`p-3.5 rounded-2xl text-left transition-all flex items-center justify-between border ${
                     userType === 'STUDENT'
                       ? 'border-2 border-blue-600 bg-blue-50/70 dark:bg-blue-950/40'
@@ -247,6 +245,7 @@ export const RegisterPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setUserType('STAFF')}
+                  aria-pressed={userType === 'STAFF'}
                   className={`p-3.5 rounded-2xl text-left transition-all flex items-center justify-between border ${
                     userType === 'STAFF'
                       ? 'border-2 border-blue-600 bg-blue-50/70 dark:bg-blue-950/40'
@@ -274,17 +273,19 @@ export const RegisterPage: React.FC = () => {
 
               {/* Full Name */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
+                <label htmlFor="register-name" className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
                   Full Name
                 </label>
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
+                    id="register-name"
                     type="text"
+                    autoComplete="name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Enter your full name"
-                    className="w-full pl-10 pr-4 py-2.5 min-h-[44px] rounded-xl border border-slate-200 dark:border-navy-light/60 bg-white dark:bg-[#0B132B] text-slate-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 font-medium placeholder-slate-400 transition-all"
+                    className="w-full pl-10 pr-4 py-2.5 min-h-[44px] rounded-xl border border-slate-200 dark:border-navy-light/60 bg-white dark:bg-[#0B132B] text-slate-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 font-medium placeholder-slate-400 transition-all"
                     required
                   />
                 </div>
@@ -292,17 +293,19 @@ export const RegisterPage: React.FC = () => {
 
               {/* Email Address */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
+                <label htmlFor="register-email" className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
                   Email Address
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
+                    id="register-email"
                     type="email"
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="yourname@nsuk.edu.ng"
-                    className="w-full pl-10 pr-4 py-2.5 min-h-[44px] rounded-xl border border-slate-200 dark:border-navy-light/60 bg-white dark:bg-[#0B132B] text-slate-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 font-medium placeholder-slate-400 transition-all"
+                    className="w-full pl-10 pr-4 py-2.5 min-h-[44px] rounded-xl border border-slate-200 dark:border-navy-light/60 bg-white dark:bg-[#0B132B] text-slate-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 font-medium placeholder-slate-400 transition-all"
                     required
                   />
                 </div>
@@ -310,15 +313,16 @@ export const RegisterPage: React.FC = () => {
 
               {/* Department Dropdown Matching Image 1 */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
+                <label htmlFor="register-department" className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
                   Department
                 </label>
                 <div className="relative">
                   <Landmark className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <select
+                    id="register-department"
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full pl-10 pr-10 py-2.5 min-h-[44px] rounded-xl border border-slate-200 dark:border-navy-light/60 bg-white dark:bg-[#0B132B] text-slate-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 font-medium appearance-none cursor-pointer transition-all"
+                    className="w-full pl-10 pr-10 py-2.5 min-h-[44px] rounded-xl border border-slate-200 dark:border-navy-light/60 bg-white dark:bg-[#0B132B] text-slate-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 font-medium appearance-none cursor-pointer transition-all"
                     required
                   >
                     <option value="" disabled>Select your department</option>
@@ -332,17 +336,19 @@ export const RegisterPage: React.FC = () => {
 
               {/* Password */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
+                <label htmlFor="register-password" className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
                   Password
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
+                    id="register-password"
+                    autoComplete="new-password"
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Create a password"
-                    className="w-full pl-10 pr-11 py-2.5 min-h-[44px] rounded-xl border border-slate-200 dark:border-navy-light/60 bg-white dark:bg-[#0B132B] text-slate-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 font-medium placeholder-slate-400 transition-all"
+                    className="w-full pl-10 pr-11 py-2.5 min-h-[44px] rounded-xl border border-slate-200 dark:border-navy-light/60 bg-white dark:bg-[#0B132B] text-slate-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 font-medium placeholder-slate-400 transition-all"
                     required
                   />
                   <button
@@ -358,17 +364,19 @@ export const RegisterPage: React.FC = () => {
 
               {/* Confirm Password */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
+                <label htmlFor="register-confirm-password" className="text-xs font-bold text-slate-700 dark:text-slate-200 block">
                   Confirm Password
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
+                    id="register-confirm-password"
+                    autoComplete="new-password"
                     type={showConfirmPassword ? 'text' : 'password'}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Confirm your password"
-                    className="w-full pl-10 pr-11 py-2.5 min-h-[44px] rounded-xl border border-slate-200 dark:border-navy-light/60 bg-white dark:bg-[#0B132B] text-slate-900 dark:text-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 font-medium placeholder-slate-400 transition-all"
+                    className="w-full pl-10 pr-11 py-2.5 min-h-[44px] rounded-xl border border-slate-200 dark:border-navy-light/60 bg-white dark:bg-[#0B132B] text-slate-900 dark:text-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 font-medium placeholder-slate-400 transition-all"
                     required
                   />
                   <button
@@ -393,9 +401,9 @@ export const RegisterPage: React.FC = () => {
                   />
                   <span>
                     I agree to the{' '}
-                    <a href="#terms" className="text-blue-600 dark:text-blue-400 hover:underline font-bold">Terms of Service</a>
+                    <Link to="/terms" className="text-blue-600 dark:text-blue-400 hover:underline font-bold">Terms of Service</Link>
                     {' '}and{' '}
-                    <a href="#privacy" className="text-blue-600 dark:text-blue-400 hover:underline font-bold">Privacy Policy</a>
+                    <Link to="/privacy" className="text-blue-600 dark:text-blue-400 hover:underline font-bold">Privacy Policy</Link>
                   </span>
                 </label>
               </div>

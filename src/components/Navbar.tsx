@@ -283,7 +283,12 @@ export const Navbar: React.FC = () => {
           ) : null}
 
             {!currentUser && otherNavLinks.map((link) => {
-              const isActive = location.pathname === link.path || (link.path.includes('?') && location.search === link.path.split('?')[1]);
+              const isCalendar = new URLSearchParams(location.search).get('view') === 'calendar';
+              const isActive = link.label === 'Calendar'
+                ? location.pathname === '/explore' && isCalendar
+                : link.path === '/explore'
+                  ? location.pathname === '/explore' && !isCalendar
+                  : location.pathname === link.path;
               return (
                 <Link
                   key={link.label}
@@ -406,8 +411,8 @@ export const Navbar: React.FC = () => {
           </div>
 
           {/* Mobile hamburger menu toggle */}
-          <div className="flex sm:hidden items-center gap-2">
-            <ThemeToggle />
+          <div className="flex lg:hidden items-center gap-2">
+            <div className="sm:hidden"><ThemeToggle /></div>
             {currentUser && (
               <button
                 onClick={() => {
@@ -421,7 +426,11 @@ export const Navbar: React.FC = () => {
               </button>
             )}
             <button
+              type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-navigation"
               className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -432,7 +441,7 @@ export const Navbar: React.FC = () => {
 
       {/* Mobile Menu Drawer */}
       {mobileMenuOpen && (
-        <div className="sm:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-navy px-4 pt-3 pb-6 space-y-2">
+        <div id="mobile-navigation" className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-navy px-4 pt-3 pb-6 space-y-2">
           {/* Mobile Home Expandable Item (Only for unauthenticated visitors) */}
           {!currentUser ? (
             <div className="rounded-xl overflow-hidden border border-slate-100 dark:border-navy-light/30">

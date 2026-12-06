@@ -18,14 +18,31 @@ import {
 } from 'lucide-react';
 import { db } from '../lib/storage';
 import { EventCard } from '../components/EventCard';
+import { HeroCalendar } from '../components/HeroCalendar';
 import { CATEGORY_DEFINITIONS, NSUK_CAMPUSES } from '../lib/nsuk-data';
 import { useAuth } from '../lib/AuthContext';
 import { getDefaultDashboardRoute } from '../lib/rbac';
+import { Event } from '../lib/types';
 
 export const HomePage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [events, setEvents] = useState<Event[]>(() => db.getEvents());
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventsError, setEventsError] = useState(false);
   const { currentUser } = useAuth();
   const navigate = useNavigate();
+
+  const loadEvents = async () => {
+    setEventsLoading(true);
+    const success = await db.syncFromBackend();
+    setEvents(db.getEvents());
+    setEventsError(!success);
+    setEventsLoading(false);
+  };
+
+  React.useEffect(() => {
+    void loadEvents();
+  }, []);
 
   React.useEffect(() => {
     if (currentUser) {
@@ -33,7 +50,7 @@ export const HomePage: React.FC = () => {
     }
   }, [currentUser, navigate]);
 
-  const allEvents = db.getEvents().filter(e => e.status === 'PUBLISHED');
+  const allEvents = events.filter(e => e.status === 'PUBLISHED');
   
   // Happening Now filter
   const now = new Date();
@@ -64,10 +81,11 @@ export const HomePage: React.FC = () => {
         <div className="absolute top-1/3 right-10 w-80 h-80 bg-teal/15 dark:bg-teal/20 rounded-full blur-3xl pointer-events-none" />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="text-center max-w-3xl mx-auto space-y-6">
+          <div className="grid items-center gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12 xl:gap-20">
+          <div className="text-center lg:text-left max-w-3xl mx-auto space-y-6">
             {/* Pill Tag */}
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white dark:bg-navy-card border border-slate-200 dark:border-slate-700 shadow-sm text-xs font-bold text-slate-800 dark:text-slate-200 animate-in fade-in">
-              <span className="w-2 h-2 rounded-full bg-teal-accent animate-ping" />
+              <span className="w-2 h-2 rounded-full bg-teal-accent animate-ping motion-reduce:animate-none" />
               <span className="text-royal dark:text-turquoise font-extrabold">EventPulse</span>
               <span className="text-slate-300 dark:text-slate-600">&bull;</span>
               <span className="text-slate-600 dark:text-slate-300">Campus Event Discovery & Notification Platform</span>
@@ -95,6 +113,7 @@ export const HomePage: React.FC = () => {
                 <Search className="w-5 h-5 text-slate-400 shrink-0" />
                 <input
                   type="text"
+                  aria-label="Search campus events"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search events by title, faculty, topic, or venue..."
@@ -123,6 +142,9 @@ export const HomePage: React.FC = () => {
                 </button>
               ))}
             </div>
+          </div>
+
+          <HeroCalendar />
           </div>
 
           {/* NSUK Institutional Metric Strip */}
@@ -201,7 +223,14 @@ export const HomePage: React.FC = () => {
           </Link>
         </div>
 
-        {upcomingEvents.length === 0 ? (
+        {eventsLoading ? (
+          <p className="text-sm text-slate-600 dark:text-slate-300" role="status">Loading events…</p>
+        ) : eventsError && events.length === 0 ? (
+          <div role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 p-6 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            <p>Events could not be loaded. Please try again.</p>
+            <button type="button" onClick={loadEvents} className="mt-3 font-bold underline">Retry loading events</button>
+          </div>
+        ) : upcomingEvents.length === 0 ? (
           <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center space-y-4 max-w-xl mx-auto shadow-xs">
             <div className="w-16 h-16 bg-blue-50 text-royal rounded-2xl flex items-center justify-center mx-auto">
               <Calendar className="w-8 h-8" />
@@ -268,7 +297,7 @@ export const HomePage: React.FC = () => {
                     {cat.name}
                   </h3>
                   <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-                    {count} {count === 1 ? 'event' : 'events'}
+                    {eventsLoading ? 'Loading events…' : eventsError && events.length === 0 ? 'Events unavailable' : `${count} ${count === 1 ? 'event' : 'events'}`}
                   </p>
                 </Link>
               );
