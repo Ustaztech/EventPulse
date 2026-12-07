@@ -52,6 +52,22 @@ class EventPulseStorage {
   }));
   private registrations: Registration[] = [];
   private bookmarks: Bookmark[] = [];
+  private bookmarkVersion = 0;
+  private bookmarkLoadFailed = false;
+  private bookmarkReady = false;
+  private bookmarkListeners = new Set<() => void>();
+
+  public subscribeBookmarks = (listener: () => void) => {
+    this.bookmarkListeners.add(listener);
+    return () => { this.bookmarkListeners.delete(listener); };
+  };
+  public getBookmarkVersion = () => this.bookmarkVersion;
+  public getBookmarkLoadFailed = () => this.bookmarkLoadFailed;
+  public getBookmarkReady = () => this.bookmarkReady;
+  private notifyBookmarks() {
+    this.bookmarkVersion += 1;
+    this.bookmarkListeners.forEach(listener => listener());
+  }
   private notifications: InAppNotification[] = [];
   private outboxJobs: EmailOutboxJob[] = [];
   private applications: OrganiserApplication[] = [];
@@ -99,15 +115,15 @@ class EventPulseStorage {
           .eq('id', data.user.id)
           .maybeSingle() ?? { data: null };
         const mapped = mapAuthUser(data.user, profile || undefined);
-        this.currentUser = {
+        this.setCurrentUser({
           ...mapped,
           name: profile?.display_name || mapped.name,
           faculty: profile?.faculty || mapped.faculty,
           department: profile?.department || mapped.department,
           phone: profile?.phone || mapped.phone,
-        };
+        });
       } else {
-        this.currentUser = null;
+        this.setCurrentUser(null);
       }
 
       const eventsRes = await api.getEvents({ includeDrafts: true });
@@ -132,6 +148,7 @@ class EventPulseStorage {
 
       // 4. If signed in, fetch user registrations, notifications, and preferences
       if (this.currentUser) {
+        await this.syncBookmarks(this.currentUser.id);
         const regsRes = await api.getMyRegistrations().catch(() => ({ registrations: [] }));
         if (regsRes?.registrations) {
           this.registrations = regsRes.registrations.map(this.mapRegRow);
@@ -325,11 +342,23 @@ class EventPulseStorage {
   }
 
   public setAuthenticatedUser(user: any | null): User | null {
+    if (this.currentUser?.id !== user?.id) {
+      this.bookmarks = [];
+      this.bookmarkLoadFailed = false;
+      this.bookmarkReady = false;
+      this.notifyBookmarks();
+    }
     this.currentUser = user ? mapAuthUser(user) : null;
     return this.currentUser;
   }
-
+  
   public setCurrentUser(user: User | null): void {
+    if (this.currentUser?.id !== user?.id) {
+      this.bookmarks = [];
+      this.bookmarkLoadFailed = false;
+      this.bookmarkReady = false;
+      this.notifyBookmarks();
+    }
     this.currentUser = user;
     if (!user) {
       api.logout();
@@ -548,15 +577,29 @@ class EventPulseStorage {
     return this.bookmarks.filter(b => b.userId === userId);
   }
 
-  public toggleBookmark(eventId: string, userId: string): boolean {
-    const exists = this.bookmarks.some(b => b.eventId === eventId && b.userId === userId);
-    if (exists) {
-      this.bookmarks = this.bookmarks.filter(b => !(b.eventId === eventId && b.userId === userId));
-      return false;
-    } else {
-      this.bookmarks.push({ id: `bm-${Date.now()}`, eventId, userId, createdAt: new Date().toISOString() });
-      return true;
+  public async syncBookmarks(userId: string): Promise<void> {
+    const version = this.bookmarkVersion;
+    try {
+      const result = await api.getBookmarks();
+      if (this.currentUser?.id !== userId || this.bookmarkVersion !== version) return;
+      this.bookmarks = result.bookmarks.map(row => ({ id: row.id, eventId: row.event_id, userId: row.user_id, createdAt: row.created_at }));
+      this.bookmarkLoadFailed = false;
+    } catch {
+      if (this.currentUser?.id !== userId || this.bookmarkVersion !== version) return;
+      this.bookmarkLoadFailed = true;
     }
+    this.bookmarkReady = true;
+    this.notifyBookmarks();
+  }
+
+  public async setBookmark(eventId: string, userId: string, saved: boolean): Promise<void> {
+    if (this.currentUser?.id !== userId) throw new Error('Please log in to save events.');
+    if (!this.bookmarkReady || this.bookmarkLoadFailed) throw new Error('Saved events are not available.');
+    await api.setBookmark(eventId, saved);
+    if (this.currentUser?.id !== userId) return;
+    this.bookmarks = this.bookmarks.filter(b => !(b.eventId === eventId && b.userId === userId));
+    if (saved) this.bookmarks.push({ id: `${userId}:${eventId}`, eventId, userId, createdAt: new Date().toISOString() });
+    this.notifyBookmarks();
   }
 
   // --- Notifications ---

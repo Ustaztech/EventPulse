@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { 
   Calendar as CalendarIcon, 
@@ -39,6 +39,8 @@ export const EventDetailsPage: React.FC = () => {
   const [mapOpen, setMapOpen] = useState(false);
   const [ticketModalOpen, setTicketModalOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [savingBookmark, setSavingBookmark] = useState(false);
+  useSyncExternalStore(db.subscribeBookmarks, db.getBookmarkVersion, db.getBookmarkVersion);
   
   // Dynamic event and feedback state
   const [eventData, setEventData] = useState<Event | null>(() => {
@@ -213,13 +215,24 @@ export const EventDetailsPage: React.FC = () => {
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
-  const handleBookmark = () => {
+  const handleBookmark = async () => {
     if (!currentUser) {
       navigate(`/auth/login?redirect=${encodeURIComponent(location.pathname)}`);
       return;
     }
-    db.toggleBookmark(event.id, currentUser.id);
-    refreshUserData();
+    if (!db.getBookmarkReady() || db.getBookmarkLoadFailed()) {
+      setActionError('Saved events are unavailable. Please refresh and try again.');
+      return;
+    }
+    setSavingBookmark(true);
+    setActionError(null);
+    try {
+      await db.setBookmark(event.id, currentUser.id, !isBookmarked);
+    } catch {
+      setActionError('Could not update saved events. Please try again.');
+    } finally {
+      setSavingBookmark(false);
+    }
   };
 
   // Formatted date string in WAT: e.g. "28 October 2026"
@@ -266,7 +279,9 @@ export const EventDetailsPage: React.FC = () => {
           <button
             type="button"
             onClick={handleBookmark}
-            aria-label="Bookmark event"
+            disabled={savingBookmark}
+            aria-pressed={isBookmarked}
+            aria-label={isBookmarked ? 'Remove saved event' : 'Save event'}
             className="w-10 h-10 rounded-full bg-white text-slate-900 shadow-xl flex items-center justify-center absolute top-4 right-4 z-20 hover:bg-slate-100 transition-transform active:scale-95"
           >
             <BookmarkIcon className={`w-5 h-5 ${isBookmarked ? 'fill-[#0B2E81] text-[#0B2E81]' : ''}`} />
@@ -571,6 +586,8 @@ export const EventDetailsPage: React.FC = () => {
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
                     onClick={handleBookmark}
+                    disabled={savingBookmark}
+                    aria-pressed={isBookmarked}
                     className={`py-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                       isBookmarked 
                         ? 'border-blue-300 text-[#0B2E81] bg-blue-50' 

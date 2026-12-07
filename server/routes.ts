@@ -14,6 +14,7 @@ import { handleEventWorkflowRequest } from './event-workflows.js';
 import { handleAccountWorkflowRequest } from './account-workflows.js';
 import { handleAdminWorkflowRequest } from './admin-workflows.js';
 import { handleSupportWorkflowRequest } from './support-workflows.js';
+import { handleBookmarkWorkflowRequest } from './bookmark-workflows.js';
 
 // Helper to parse JSON body
 function parseBody(req: IncomingMessage): Promise<any> {
@@ -111,6 +112,11 @@ export async function handleApiRequest(req: IncomingMessage, res: ServerResponse
   const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() || req.socket.remoteAddress || '127.0.0.1';
 
   try {
+  const bookmarkHandled = await handleBookmarkWorkflowRequest({
+    client: supabaseAdmin, req, res, pathname, method, getAuthUser, sendJson,
+  });
+  if (bookmarkHandled) return;
+
   const workflowHandled = await handleEventWorkflowRequest({
     client: supabaseAdmin,
     req,

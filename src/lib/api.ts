@@ -159,6 +159,14 @@ export const api = {
     });
   },
 
+  async getBookmarks() {
+    return request<{ bookmarks: { id: string; event_id: string; user_id: string; created_at: string }[] }>('/api/bookmarks');
+  },
+
+  async setBookmark(eventId: string, saved: boolean) {
+    return request<{ saved: boolean }>(`/api/bookmarks/${encodeURIComponent(eventId)}`, { method: saved ? 'PUT' : 'DELETE' });
+  },
+
   // Registrations & Tickets
   async registerForEvent(eventId: string) {
     return request<{ success: boolean; registration: any }>(`/api/events/${eventId}/register`, {

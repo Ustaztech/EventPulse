@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Bell, Bookmark, CalendarDays, Compass, Search, Ticket, User as UserIcon } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
@@ -16,6 +16,7 @@ export const StudentDashboard: React.FC = () => {
   const initialTab = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState<Tab>(initialTab === 'registrations' || initialTab === 'bookmarks' || initialTab === 'notifications' || initialTab === 'profile' ? initialTab : 'dashboard');
   const [selectedReg, setSelectedReg] = useState<Registration | null>(null);
+  useSyncExternalStore(db.subscribeBookmarks, db.getBookmarkVersion, db.getBookmarkVersion);
 
   if (!currentUser) return null;
 
@@ -63,7 +64,7 @@ export const StudentDashboard: React.FC = () => {
           </div>
         </div>}
         {activeTab === 'registrations' && <section className="flex flex-col gap-4"><h2 className={heading}>My registrations</h2>{registrations.length ? registrations.map(registration => <div key={registration.id} className={`${card} flex flex-wrap items-center justify-between gap-4`}><div><h3 className={heading}>{registration.event?.title || 'Event'}</h3><p className="text-sm text-slate-500 dark:text-slate-400">Reference: {registration.referenceCode}</p></div><button type="button" onClick={() => setSelectedReg(registration)} className="rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white">View ticket</button></div>) : <p className={`${card} text-sm text-slate-500 dark:text-slate-400`}>No active registrations yet. <Link className="font-semibold text-blue-700 dark:text-blue-300" to="/explore">Explore events</Link></p>}</section>}
-        {activeTab === 'bookmarks' && <section className="flex flex-col gap-4"><h2 className={heading}>Saved events</h2>{eventList(saved)}</section>}
+        {activeTab === 'bookmarks' && <section className="flex flex-col gap-4"><h2 className={heading}>Saved events</h2>{!db.getBookmarkReady() ? <p className={`${card} text-sm text-slate-600 dark:text-slate-300`}>Loading saved events...</p> : db.getBookmarkLoadFailed() ? <p className={`${card} text-sm text-slate-600 dark:text-slate-300`}>Saved events could not be loaded. Please refresh and try again.</p> : eventList(saved)}</section>}
         {activeTab === 'notifications' && <section className={`${card} flex flex-col gap-4`}><h2 className={heading}>Notifications</h2>{notifications.length ? notifications.map(notification => <div key={notification.id} className="border-b border-slate-200 pb-3 dark:border-navy-light/40"><h3 className={heading}>{notification.title}</h3><p className="text-sm text-slate-600 dark:text-slate-300">{notification.message}</p><time className="text-xs text-slate-500" dateTime={notification.createdAt}>{new Date(notification.createdAt).toLocaleString('en-GB')}</time></div>) : <p className="text-sm text-slate-500 dark:text-slate-400">No notifications yet.</p>}<Link to="/notifications" className="text-sm font-semibold text-blue-700 dark:text-blue-300">Manage notifications</Link></section>}
         {activeTab === 'profile' && <section className={`${card} flex flex-col gap-3`}><h2 className={heading}>Profile details</h2><p className="text-sm text-slate-600 dark:text-slate-300">{currentUser.name} · {currentUser.email}</p><Link to="/profile" className="text-sm font-semibold text-blue-700 dark:text-blue-300">Manage profile</Link></section>}
       </DashboardLayout>
