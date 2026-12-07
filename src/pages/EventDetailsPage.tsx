@@ -95,8 +95,8 @@ export const EventDetailsPage: React.FC = () => {
             directionsUrl: res.event.directions_url,
             onlinePlatform: res.event.online_platform,
             onlineJoinLink: res.event.online_join_link,
-            restrictJoinLink: res.event.restrict_join_link === 1,
-            requiresRegistration: res.event.requires_registration === 1,
+            restrictJoinLink: res.event.restrict_join_link === true || res.event.restrict_join_link === 1,
+            requiresRegistration: res.event.requires_registration === true || res.event.requires_registration === 1,
             capacity: res.event.capacity,
             registeredCount: res.event.registered_count || 0,
             registrationDeadline: res.event.registration_deadline,
@@ -172,10 +172,10 @@ export const EventDetailsPage: React.FC = () => {
     ? db.getBookmarks(currentUser.id).some(b => b.eventId === event.id) 
     : false;
 
-  const capacity = event.capacity || 100;
-  const registered = event.registeredCount || 42;
-  const isFull = capacity ? registered >= capacity : false;
-  const percentReserved = Math.min(100, Math.round((registered / capacity) * 100));
+  const capacity = event.capacity ?? null;
+  const registered = event.registeredCount ?? 0;
+  const isFull = capacity !== null && registered >= capacity;
+  const percentReserved = capacity ? Math.min(100, Math.round((registered / capacity) * 100)) : 0;
 
   const isDeadlinePassed = event.registrationDeadline 
     ? new Date(event.registrationDeadline) < now 
@@ -193,7 +193,9 @@ export const EventDetailsPage: React.FC = () => {
     try {
       const res = await api.registerForEvent(event.id);
       if (res?.success) {
-        refreshUserData();
+        await refreshUserData();
+        const refreshedEvent = db.getEventById(event.id);
+        if (refreshedEvent) setEventData(refreshedEvent);
         setTicketModalOpen(true);
       } else {
         setActionError((res as any)?.error || 'Registration failed. Please try again.');
@@ -357,21 +359,19 @@ export const EventDetailsPage: React.FC = () => {
                   <Users className="w-3.5 h-3.5" />
                 </div>
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  {registered} of {capacity} places reserved
+                  {capacity ? `${registered} of ${capacity} places reserved` : `${registered} registered`}
                 </span>
               </div>
-              <span className="text-xs font-bold text-teal-600 font-mono">
-                {percentReserved}%
-              </span>
+              {capacity !== null && <span className="text-xs font-bold text-teal-600 font-mono">{percentReserved}%</span>}
             </div>
 
             {/* Horizontal Teal Progress Bar */}
-            <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-              <div 
+            {capacity !== null && <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+              <div
                 className="h-full rounded-full bg-teal-500 transition-all duration-500"
                 style={{ width: `${percentReserved}%` }}
               />
-            </div>
+            </div>}
           </div>
         </div>
 
@@ -388,10 +388,10 @@ export const EventDetailsPage: React.FC = () => {
           ) : (
             <button
               onClick={handleRegister}
-              disabled={isRegistering || isFull}
+              disabled={isRegistering || isFull || isCompleted || isCancelled || isDeadlinePassed}
               className="w-full py-3.5 px-6 rounded-xl bg-[#0B2E81] hover:bg-blue-900 text-white font-bold text-sm shadow-xl shadow-blue-900/20 flex items-center justify-center gap-2 transition-all disabled:opacity-60"
             >
-              <span>{isRegistering ? 'Securing seat...' : isFull ? 'Capacity Full' : 'Register for free'}</span>
+              <span>{isRegistering ? 'Securing seat...' : isFull ? 'Capacity Full' : isCompleted || isCancelled || isDeadlinePassed ? 'Registration closed' : 'Register for free'}</span>
               <ArrowLeft className="w-4 h-4 rotate-180" />
             </button>
           )}
@@ -537,14 +537,14 @@ export const EventDetailsPage: React.FC = () => {
               <div className="space-y-2">
                 <div className="flex justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
                   <span>Reserved:</span>
-                  <strong className="text-slate-900 dark:text-white">{registered} / {capacity} places</strong>
+                  <strong className="text-slate-900 dark:text-white">{capacity ? `${registered} / ${capacity} places` : `${registered} registered`}</strong>
                 </div>
-                <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+                {capacity !== null && <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-teal-500 transition-all duration-500"
                     style={{ width: `${percentReserved}%` }}
                   />
-                </div>
+                </div>}
               </div>
 
               {/* Action Buttons */}
@@ -560,10 +560,10 @@ export const EventDetailsPage: React.FC = () => {
                 ) : (
                   <button
                     onClick={handleRegister}
-                    disabled={isRegistering || isFull}
+                    disabled={isRegistering || isFull || isCompleted || isCancelled || isDeadlinePassed}
                     className="w-full py-3.5 rounded-xl font-bold text-sm bg-[#0B2E81] hover:bg-blue-900 text-white shadow-lg shadow-blue-900/20 transition-all flex items-center justify-center gap-2 disabled:opacity-75"
                   >
-                    <span>{isRegistering ? 'Securing seat...' : isFull ? 'Capacity Full' : 'Register for free'}</span>
+                    <span>{isRegistering ? 'Securing seat...' : isFull ? 'Capacity Full' : isCompleted || isCancelled || isDeadlinePassed ? 'Registration closed' : 'Register for free'}</span>
                     <ArrowLeft className="w-4 h-4 rotate-180" />
                   </button>
                 )}
@@ -595,6 +595,8 @@ export const EventDetailsPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {actionError && <div role="alert" className="fixed bottom-4 left-4 right-4 z-40 mx-auto max-w-lg rounded-xl bg-red-700 p-4 text-sm font-semibold text-white shadow-lg">{actionError}</div>}
 
       {/* Map Preview Modal */}
       {mapOpen && (
