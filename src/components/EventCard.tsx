@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useSyncExternalStore } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import { 
   Calendar, 
   MapPin, 
@@ -22,18 +23,32 @@ interface EventCardProps {
 
 export const EventCard: React.FC<EventCardProps> = ({ event, distanceKm, onBookmarkChanged }) => {
   const { currentUser } = useAuth();
-  const [isBookmarked, setIsBookmarked] = useState<boolean>(() => {
-    if (!currentUser) return false;
-    return db.getBookmarks(currentUser.id).some(b => b.eventId === event.id);
-  });
+  const navigate = useNavigate();
+  const [saving, setSaving] = useState(false);
+  useSyncExternalStore(db.subscribeBookmarks, db.getBookmarkVersion, db.getBookmarkVersion);
+  const isBookmarked = !!currentUser && db.getBookmarks(currentUser.id).some(b => b.eventId === event.id);
 
-  const handleBookmarkToggle = (e: React.MouseEvent) => {
+  const handleBookmarkToggle = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!currentUser) return;
-    const newState = db.toggleBookmark(event.id, currentUser.id);
-    setIsBookmarked(newState);
-    if (onBookmarkChanged) onBookmarkChanged();
+    if (!currentUser) {
+      toast.info('Log in to save events.');
+      navigate(`/auth/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+      return;
+    }
+    if (!db.getBookmarkReady() || db.getBookmarkLoadFailed()) {
+      toast.error('Saved events are unavailable. Please refresh and try again.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await db.setBookmark(event.id, currentUser.id, !isBookmarked);
+      onBookmarkChanged?.();
+    } catch {
+      toast.error('Could not update saved events. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const getCategoryBadgeColor = (category?: string) => {
@@ -70,13 +85,15 @@ export const EventCard: React.FC<EventCardProps> = ({ event, distanceKm, onBookm
         <div className="absolute top-3 right-3">
           <button
             onClick={handleBookmarkToggle}
+            disabled={saving}
+            aria-pressed={isBookmarked}
             className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors shadow-sm ${
               isBookmarked 
                 ? 'bg-rose-500 text-white' 
                 : 'bg-white/90 hover:bg-white text-slate-600 dark:text-slate-800'
             }`}
             title={isBookmarked ? 'Remove bookmark' : 'Save event'}
-            aria-label="Save event"
+            aria-label={isBookmarked ? 'Remove saved event' : 'Save event'}
           >
             <Heart className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
           </button>
